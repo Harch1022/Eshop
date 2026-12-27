@@ -32,7 +32,7 @@ A full-stack e-commerce web application built with **React 19**, **Ant Design 5*
 ## Project Structure
 
 ```text
-Eshop-final/
+Eshop/
 ├── client/                  # React + Vite frontend
 │   ├── src/
 │   │   ├── components/
@@ -101,8 +101,8 @@ Base URL: `http://localhost:3001`
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Harch1022/Eshop-final.git
-cd Eshop-final
+git clone https://github.com/Harch1022/Eshop.git
+cd Eshop
 ```
 
 ### 2. Initialize the MySQL database
