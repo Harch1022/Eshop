@@ -1,0 +1,3 @@
+# Exclude database dump and lockfiles from GitHub language statistics
+*.sql linguist-vendored
+package-lock.json linguist-generated=true

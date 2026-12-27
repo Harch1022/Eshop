@@ -1,11 +1,12 @@
 const mysql = require('mysql2');
 
-// Create MySQL connection
+// Create MySQL connection using environment variables
 const connection = mysql.createConnection({
-  host: 'localhost',
-  user: 'root',     // Replace with actual database username
-  password: 'XXX', // Replace with actual password
-  database: 'online_shopping_app'
+  host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT) || 3306,
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'online_shopping_app'
 });
 
 // Connect to MySQL and check for errors

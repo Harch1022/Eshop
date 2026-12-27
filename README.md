@@ -1,124 +1,93 @@
-# Eshop-final
+# Eshop — Full-Stack E-Commerce Web Application
 
-> Final version of the Eshop web-based shopping system  
-> **Group C9 – CSCI3100, CUHK**  
-> Instructor: Dr. Lam Tak Kei
+A full-stack e-commerce web application built with **React 19**, **Ant Design 5**, **Express 5**, and **MySQL**. It provides separate customer and administrator portals, covering product browsing, search, category filtering, shopping cart management, order placement, image upload, and full catalog/order administration.
 
 ---
 
-## Overview
+## Tech Stack
 
-**Eshop** is a web-based e-commerce platform designed for online product browsing and purchasing. It provides separate interfaces and functionality for customers and administrators, with an emphasis on usability, security, modularity, and scalability. The system is suitable for learning, demonstration, and further development.
-
----
-
-## Table of Contents
-
-- [Features](#features)
-- [System Architecture](#system-architecture)
-- [API and Database](#api-and-database)
-- [Business Workflows](#business-workflows)
-- [Non-Functional Requirements](#non-functional-requirements)
-- [Getting Started](#getting-started)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [License](#license)
+| Layer | Technologies |
+|-------|-------------|
+| **Frontend** | React 19, Vite 6, React Router v7, Ant Design 5, Axios |
+| **Backend** | Node.js, Express 5, Multer (in-memory image upload), CORS |
+| **Database** | MySQL 8 (`mysql2`), relational schema with cascading foreign keys |
 
 ---
 
 ## Features
 
-### Customer
+### Customer Portal
+- **Authentication**: User registration, login, and session persistence via `sessionStorage` with role-based route guards.
+- **Product Discovery**: Browse the catalog, filter by category, search by product name, and inspect product detail pages with images stored in MySQL (`LONGBLOB`) and served as Base64 data URLs.
+- **Shopping Cart**: Add items, adjust quantities (with per-item purchase cap), remove items, and review real-time totals.
+- **Order Placement & History**: Submit orders with line items and view personal order history.
 
-- **Registration, Login, Guest Browsing**
-  - Users can register, log in, or browse as guests. Guests can view products but must log in to purchase.
-- **Product Browsing and Search**
-  - Browse by category, search with keywords, and view product details.
-- **Shopping Cart**
-  - Add, modify, or remove items. Real-time price calculation.
-- **Checkout and Payments**
-  - Order submission and secure third-party payment (e.g., PayPal/Stripe), with order history and tracking.
-- **Order History**
-  - View past orders and current order status.
-
-### Administrator
-
-- **Product Management**
-  - Add, update, or delete products. Manage inventory and receive low-stock alerts.
-- **Order & User Management**
-  - View, update, or cancel orders; manage user accounts and roles.
-- **Audit Logs**
-  - All admin actions are logged for security and traceability.
-
-### Integrations
-
-- **Payment Gateways:** Secure payment processing with external providers.
-- **Email Notifications:** Order confirmations and status updates.
-- **Shipping APIs:** Real-time delivery tracking.
+### Admin Dashboard
+- **Product Management**: Create, update, and delete products, including product image uploads (up to 5 MB via `multer`).
+- **Category Management**: Create, rename, and delete product categories with cascading cleanup.
+- **Order Management**: View joined customer/product order records across all users and delete orders.
 
 ---
 
-## System Architecture
+## Project Structure
 
-- **Frontend:** React + Vite (client/)
-- **Backend:** Node.js (Express) (server/)
-- **Database:** PostgreSQL or MySQL (see `online_shopping_app.sql`)
-- **Communication:** RESTful JSON over HTTP/HTTPS (JWT/session-based authentication)
-- **Responsive Design:** Mobile and desktop friendly
-
-### API Endpoints (Examples)
-
-| Function                  | Method & Endpoint            | Access         |
-|---------------------------|------------------------------|---------------|
-| Register                  | `POST /api/register`         | Public        |
-| Login                     | `POST /api/login`            | Public        |
-| Logout                    | `POST /api/logout`           | Authenticated |
-| Products (list/details)   | `GET /api/products`          | Public        |
-| Add Product               | `POST /api/products`         | Admin         |
-| Update Product            | `PUT /api/products/:id`      | Admin         |
-| Delete Product            | `DELETE /api/products/:id`   | Admin         |
-| Shopping Cart             | `GET/POST/PUT/DELETE /api/cart` | Authenticated |
-| Place Order               | `POST /api/orders`           | Authenticated |
-| Order Tracking            | `GET /api/orders/:id`        | Authenticated |
-
-> See the [Design and Implementation documentation](./Design%20and%20Implementation%20documentation.docx) for more detailed API and sample requests/responses.
-
-### Database Core Tables
-
-- `Users` (customers, admins)
-- `Products`
-- `Orders` & `Order_Items`
-- `Cart` & `Cart_Items`
-- `Category_type` & `Category_item`
-
-> See [`online_shopping_app.sql`](./online_shopping_app.sql) for schema details.
-
----
-
-## Business Workflows
-
-1. **Customer Purchase Flow:**  
-   Register/login → Browse/search → Add to cart → Checkout → Pay → Receive email → Track order
-
-2. **Admin Product Management:**  
-   Login as admin → Add/update/delete products → Manage orders and users → View audit logs
-
-3. **Guest Browsing:**  
-   Browse/search products → View details → Prompted to login to purchase
+```text
+Eshop-final/
+├── client/                  # React + Vite frontend
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── AdminPage/   # Product, Category, and Order management tables & forms
+│   │   │   ├── AuthPage/    # Login and registration views
+│   │   │   ├── CartPage/    # Shopping cart and checkout
+│   │   │   ├── OrdersPage/  # Customer order history
+│   │   │   ├── ProductPage/ # Catalog listing, search, and category filtering
+│   │   │   └── ProductInfoPage/
+│   │   ├── App.jsx          # Route definitions and cart/session state
+│   │   └── main.jsx
+│   ├── eslint.config.js
+│   ├── package.json
+│   └── vite.config.js
+├── server/                  # Express REST API backend
+│   ├── server.js            # Express app & REST endpoints (port 3001)
+│   ├── connect.js           # MySQL connection configured via environment variables
+│   ├── init.js              # Schema initialization on startup
+│   ├── get.js               # Read queries (including multi-table order joins)
+│   ├── insert.js            # Insert queries
+│   ├── update.js            # Update queries
+│   ├── delete.js            # Delete queries
+│   └── package.json
+├── database/
+│   └── online_shopping_app.sql  # MySQL schema and sample seed data
+├── .env.example
+├── .gitattributes
+└── LICENSE
+```
 
 ---
 
-## Non-Functional Requirements
+## Database Schema
 
-- **Performance:**  
-  - <2s average response time, <1s for key actions
-  - Supports 100–500 concurrent users
-- **Security:**  
-  - HTTPS, hashed passwords, role-based access, GDPR & PCI DSS compliance, data masking
-- **Usability:**  
-  - Responsive UI, accessible (WCAG 2.1), compatible with major browsers
-- **Maintainability:**  
-  - Modular codebase, clear audit logs, independent updatable modules
+The backend automatically initializes tables if they do not exist (`server/init.js`), and a full schema + sample dataset dump is provided in [`database/online_shopping_app.sql`](./database/online_shopping_app.sql).
+
+- `Users` — user accounts (`UserID`, `Name`, `Email`, `Password`, `Role`, `RegistrationDate`)
+- `Products` — catalog items with `LONGBLOB` images (`ProductID`, `ProductName`, `ProductStock`, `ProductDescription`, `ProductPrice`, `ProductImage`)
+- `Orders` — customer order headers (`OrderID`, `UserID`, `OrderDate`)
+- `Order_Items` — order line items with quantity check constraint (`OrderID`, `ProductID`, `Number`)
+- `Category_type` — product categories (`TypeID`, `TypeName`)
+- `Category_item` — many-to-many product-to-category mapping (`ProductID`, `TypeID`)
+
+---
+
+## REST API Overview
+
+Base URL: `http://localhost:3001`
+
+| Resource | Endpoints |
+|----------|-----------|
+| **Users** | `GET /api/users`, `GET /api/users/login`, `POST /api/users`, `PUT /api/users/update`, `DELETE /api/users/:id`, `DELETE /api/users/byCredentials` |
+| **Products** | `GET /api/products` (`?productId=` / `?name=`), `POST /api/products` (multipart image), `PUT /api/products/update`, `DELETE /api/products/:id` |
+| **Categories** | `GET /api/category-types`, `POST /api/category-type`, `PUT /api/category/update`, `DELETE /api/category-types/:id`, `GET /api/category-items`, `POST /api/category-item` |
+| **Orders** | `GET /api/orders` (`?userId=`), `POST /api/orders`, `DELETE /api/orders/:id`, `GET /api/order-items`, `POST /api/order-items` |
 
 ---
 
@@ -126,66 +95,50 @@
 
 ### Prerequisites
 
-- Node.js 16+
-- npm
-- PostgreSQL or MySQL
-- HTTPS recommended for production
+- **Node.js** 18+ and **npm**
+- **MySQL** 8.0+
 
-### Installation
+### 1. Clone the repository
 
-1. **Clone the repository**
-    ```bash
-    git clone https://github.com/Harch1022/Eshop-final.git
-    cd Eshop-final
-    ```
+```bash
+git clone https://github.com/Harch1022/Eshop-final.git
+cd Eshop-final
+```
 
-2. **Initialize the database**
-    ```bash
-    # For PostgreSQL
-    psql -U <user> -d <db> -f online_shopping_app.sql
-    ```
+### 2. Initialize the MySQL database
 
-3. **Install backend dependencies**
-    ```bash
-    npm install
-    ```
+```bash
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS online_shopping_app;"
+mysql -u root -p online_shopping_app < database/online_shopping_app.sql
+```
 
-4. **Start the backend server**
-    ```bash
-    node server.js
-    ```
+### 3. Configure environment variables & start the backend
 
-5. **Start the frontend**
-    ```bash
-    cd client
-    npm install
-    npm run dev
-    ```
+```bash
+cp .env.example server/.env
+# Edit server/.env with your MySQL credentials
 
-6. **Access the application**
-    - Frontend: [http://localhost:5173](http://localhost:5173)
-    - Backend API: [http://localhost:3000](http://localhost:3000)
+cd server
+npm install
+node --env-file=.env server.js
+```
 
----
+> If using Node.js < 20.6, export the variables (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`) in your shell and run `npm start`.
 
-## Documentation
+The backend API runs on `http://localhost:3001`.
 
-- **Requirements:** [`GroupC9_Requirements_Specification.pdf`](./GroupC9_Requirements_Specification.pdf)
-- **Design & Implementation:** [`Design and Implementation documentation.docx`](./Design%20and%20Implementation%20documentation.docx)
-- **User Manual:** _To be added_
+### 4. Start the frontend
 
----
+```bash
+cd client
+npm install
+npm run dev
+```
 
-## Contributing
-
-Issues and pull requests are welcome. Please see the documentation for architecture, database, and use cases before contributing.
+The frontend dev server runs on `http://localhost:5173`.
 
 ---
 
 ## License
 
-MIT
-
----
-
-> This project is intended for educational and demonstration purposes only. For commercial use, please ensure full security and regulatory compliance.
+This project is licensed under the [MIT License](./LICENSE).

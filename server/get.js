@@ -74,7 +74,19 @@ const getProductById = (productID, callback) => {
  * @param {Function} callback - callback function (error, results)
  */
 const getAllOrders = (callback) => {
-  const query = 'SELECT * FROM Orders';
+  const query = `
+    SELECT 
+      o.OrderID,
+      u.Name,
+      o.OrderDate,
+      p.ProductName,
+      p.ProductPrice,
+      oi.Number
+    FROM Orders o 
+    INNER JOIN Users u ON o.UserID = u.UserID
+    INNER JOIN Order_Items oi ON o.OrderID = oi.OrderID
+    INNER JOIN Products p ON oi.ProductID = p.ProductID;
+  `;
   connection.query(query, (err, results) => {
     if (err) {
       console.error("Error fetching orders:", err);
@@ -83,6 +95,33 @@ const getAllOrders = (callback) => {
     callback(null, results);
   });
 };
+/**
+ * Retrieves orders for a specific user by UserID.
+ * @param {number} userId - The unique UserID.
+ * @param {Function} callback - callback function (error, results)
+ * @returns {void}
+*/
+const getOrderByUserId = (userId, callback) => {
+  const query = `
+    SELECT 
+      o.OrderID, 
+      o.OrderDate, 
+      p.ProductName, 
+      p.ProductPrice, 
+      oi.Number
+    FROM Orders o
+    INNER JOIN Order_Items oi ON o.OrderID = oi.OrderID
+    INNER JOIN Products p ON oi.ProductID = p.ProductID
+    WHERE o.UserID = ?;
+  `;
+  connection.query(query, [userId], (err, results) => {
+    if (err) {
+      console.error(`Error fetching orders for UserID ${userId}:`, err);
+      return callback(err, null);
+    }
+    callback(null, results);
+  });
+}
 
 /**
  * Retrieves all order items from the Order_Items table.
@@ -135,6 +174,7 @@ module.exports = {
   getAllProducts,
   getProductById,
   getAllOrders,
+  getOrderByUserId,
   getAllOrderItems,
   getAllCategoryTypes,
   getAllCategoryItems

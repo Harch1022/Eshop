@@ -10,7 +10,7 @@ const get = require('./get');                  // Get functions
 const del = require('./delete');               // Delete functions
 
 const app = express();
-const port = 3001;
+const port = Number(process.env.PORT) || 3001;
 
 // Configure multer to store files in memory and limit file size to 5 MB.
 const storage = multer.memoryStorage();
@@ -45,26 +45,26 @@ app.get('/api/users', (req, res) => {
   });
 });
 
-// 2) GET User Information by Name and Password
-app.get('/api/users/byCredentials', (req, res) => {
-  const { name, password } = req.query;
-  if (!name || !password) {
+// 2) GET User login by Name and Password
+app.get('/api/users/login', (req, res) => {
+  const { username, password } = req.query;
+  if (!username || !password) {
     return res
       .status(400)
-      .json({ error: "Missing required parameters: name and password" });
+      .json({ error: "Missing required parameters: username and password" });
   }
   const query = "SELECT * FROM Users WHERE Name = ? AND Password = ?";
-  connection.query(query, [name, password], (err, results) => {
+  connection.query(query, [username, password], (err, results) => {
     if (err) {
       return res.status(500).json({
-        error: "Error fetching user",
+        msg: "Error fetching user",
         details: err.message,
       });
     }
     if (results.length === 0) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(200).json({ msg: "User does not exist or password is incorrect" });
     }
-    res.status(200).json(results[0]);
+    res.status(200).json(results);
   });
 });
 
@@ -131,15 +131,46 @@ app.get('/api/products', (req, res) => {
 
 // 4) GET All Orders
 app.get('/api/orders', (req, res) => {
-  get.getAllOrders((err, orders) => {
-    if (err) {
-      return res.status(500).json({
-        error: "Error fetching orders",
-        details: err.message,
+  const { userId } = req.query;
+  if (userId) {
+    get.getOrderByUserId(userId, (err, orders) => {
+      if (err) {
+        return res.status(500).json({
+          error: "Error fetching orders",
+          details: err.message,
+        });
+      }
+      const updated = orders.map((order) => {
+        if (order.ProductImage)
+          order.ProductImageURL = `data:image/png;base64,${Buffer.from(
+            order.ProductImage
+          ).toString("base64")}`;
+        else order.ProductImageURL = null;
+        return order;
       });
-    }
-    res.status(200).json(orders);
-  });
+      res.status(200).json(updated);
+    });
+  } else {
+    get.getAllOrders((err, orders) => {
+
+      if (err) {
+        return res.status(500).json({
+          error: "Error fetching orders",
+          details: err.message,
+        });
+      }
+      const updated = orders.map((order) => {
+        if (order.ProductImage)
+          order.ProductImageURL = `data:image/png;base64,${Buffer.from(
+            order.ProductImage
+          ).toString("base64")}`;
+        else order.ProductImageURL = null;
+        return order;
+      });
+      res.status(200).json(updated);
+    });
+  }
+
 });
 
 // 5) GET All Order Items for a Given Order ID
@@ -171,15 +202,33 @@ app.get('/api/order-items', (req, res) => {
 
 // 6) GET All Category Types
 app.get('/api/category-types', (req, res) => {
-  get.getAllCategoryTypes((err, types) => {
-    if (err) {
-      return res.status(500).json({
-        error: "Error fetching category types",
-        details: err.message,
-      });
-    }
-    res.status(200).json(types);
-  });
+  const { typeId } = req.query;
+
+  if (typeId) {
+    const query = "SELECT * FROM Category_type WHERE TypeID =?";
+    connection.query(query, [typeId], (err, results) => {
+      if (err) {
+        return res.status(500).json({
+          error: "Error fetching category types",
+          details: err.message,
+        });
+      }
+      if (results.length === 0) {
+        return res.status(404).json({ error: "Category type not found" });
+      }
+      res.status(200).json(results[0]);
+    })
+  } else {
+    get.getAllCategoryTypes((err, types) => {
+      if (err) {
+        return res.status(500).json({
+          error: "Error fetching category types",
+          details: err.message,
+        });
+      }
+      res.status(200).json(types);
+    });
+  }
 });
 
 // 7) GET All Category Items For a Given Category Type
@@ -213,15 +262,20 @@ app.get('/api/category-items', (req, res) => {
 
 // 1) Insert New User
 app.post('/api/users', (req, res) => {
-  const userData = req.body;
+  const userData = {
+    Name: req.body.username || null,
+    Password: req.body.password || null,
+    Email: req.body.email || null,
+    Role: req.body.role || 0,
+  }
   insert.insertUser(userData, (err, userId) => {
     if (err) {
-      return res.status(500).json({
-        error: "Error inserting user",
+      return res.status(200).json({
+        msg: "The user already exists",
         details: err.message,
       });
     }
-    res.status(201).json({ message: "User inserted successfully", userId });
+    res.status(200).json({ msg: "Successfully registered", userId });
   });
 });
 
@@ -229,10 +283,10 @@ app.post('/api/users', (req, res) => {
 // This route uses multer to handle a file upload (field name "ProductImage").
 app.post('/api/products', upload.single('ProductImage'), (req, res) => {
   const productData = {
-    ProductName: req.body.ProductName || null,
-    ProductStock: req.body.ProductStock ? Number(req.body.ProductStock) : 0,
-    ProductDescription: req.body.ProductDescription || null,
-    ProductPrice: req.body.ProductPrice ? Number(req.body.ProductPrice) : 0,
+    ProductName: req.body.title || null,
+    ProductStock: req.body.stock ? Number(req.body.stock) : 0,
+    ProductDescription: req.body.description || null,
+    ProductPrice: req.body.price ? Number(req.body.price) : 0,
     ProductImage: req.file ? req.file.buffer : null,
   };
   insert.insertProduct(productData, (err, productId) => {
@@ -242,7 +296,7 @@ app.post('/api/products', upload.single('ProductImage'), (req, res) => {
         details: err.message,
       });
     }
-    res.status(201).json({ message: "Product inserted successfully", productId });
+    res.status(200).json({ message: "Product inserted successfully", productId });
   });
 });
 
@@ -284,7 +338,7 @@ app.post('/api/category-type', (req, res) => {
         details: err.message,
       });
     }
-    res.status(201).json({ message: "Category type inserted successfully", typeId });
+    res.status(200).json({ message: "Category type inserted successfully", typeId });
   });
 });
 
@@ -353,10 +407,11 @@ app.put('/api/products/update', upload.single('ProductImage'), (req, res) => {
     });
   }
   let updateFields = {};
-  if (req.body.ProductName) updateFields.ProductName = req.body.ProductName;
-  if (req.body.ProductStock) updateFields.ProductStock = Number(req.body.ProductStock);
-  if (req.body.ProductDescription) updateFields.ProductDescription = req.body.ProductDescription;
-  if (req.body.ProductPrice) updateFields.ProductPrice = Number(req.body.ProductPrice);
+  if (req.body.title) updateFields.ProductName = req.body.title;
+  if (req.body.stock) updateFields.ProductStock = Number(req.body.stock);
+  if (req.body.description) updateFields.ProductDescription = req.body.description;
+  if (req.body.price) updateFields.ProductPrice = Number(req.body.price);
+  // if (req.body.ProductImage) updateFields.ProductImage = req.body.ProductImage;
   if (req.file) updateFields.ProductImage = req.file.buffer;
   if (Object.keys(updateFields).length === 0) {
     return res.status(400).json({ error: "No update fields provided. Nothing will change." });
@@ -384,6 +439,25 @@ app.put('/api/products/update', upload.single('ProductImage'), (req, res) => {
     res.status(200).json({ message: "Product updated successfully.", results });
   });
 });
+
+// 3) Update Category
+app.put('/api/category/update', (req, res) => {
+  const { typeId } = req.query;
+  const { TypeName } = req.body;
+  if (!typeId ||!TypeName) {
+    return res.status(400).json({ error: "Missing required fields: TypeID and TypeName." });
+  }
+  const query = "UPDATE Category_type SET TypeName =? WHERE TypeID =?";
+  connection.query(query, [TypeName, typeId], (err, results) => {
+    if (err) {
+      return res.status(500).json({ error: "Error updating category", details: err.message });
+    }
+    if (results.affectedRows === 0) {
+      return res.status(500).json({ message: "Category not found." });
+    }
+    res.status(200).json({ message: "Category updated successfully.", results });
+  })
+})
   
 // ---------------- DELETE ENDPOINTS ----------------
 
